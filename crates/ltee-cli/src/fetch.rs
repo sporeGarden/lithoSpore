@@ -534,7 +534,7 @@ mod tests {
     }
 
     #[test]
-    fn fitness_synthesis_delegated_to_domain_crate() {
+    fn fitness_has_no_stand_in_data() {
         let dir = std::env::temp_dir().join("litho_fetch_test_fitness_delegate");
         let _ = std::fs::create_dir_all(&dir);
 
@@ -543,11 +543,10 @@ mod tests {
             "mean_fitness": [1.05, 1.15, 1.22],
         });
 
+        // the fitness module reads the deposited file only; nothing is generated in its place
         let result = ltee_fitness::synthesize_from_expected(&dir, &expected);
-        assert!(result.is_ok());
-        let csv = std::fs::read_to_string(dir.join("fitness_data.csv")).unwrap();
-        assert!(csv.contains("generation,mean_fitness"));
-        assert!(csv.contains("500,"));
+        assert!(result.is_err());
+        assert!(!dir.join("fitness_data.csv").exists());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

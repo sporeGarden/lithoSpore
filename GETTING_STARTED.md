@@ -169,7 +169,7 @@ litho fetch --all --full
 
 | Dataset | Shipped | Full Upstream | Additional Checks |
 |---------|---------|---------------|-------------------|
-| Wiser 2013 | 12-row fitness CSV | ~5 MB Dryad archive | Per-replicate fits, jackknife |
+| Wiser 2013 | The deposited fitness file (68 kB, complete) | nothing further | All checks run on the shipped file |
 | Barrick 2009 | Published parameters | ~15 GB (19 genomes) | breseq re-pipeline |
 | Good 2017 | Simulation tallies | ~50 GB (metagenomic) | Allele frequency time-series |
 | Blount 2012 | Replay summary | ~30 GB (replay seq) | Potentiation mutation ID |

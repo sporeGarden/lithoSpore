@@ -30,11 +30,11 @@ volume = "342"
 pages = "1364-1367"
 status = "reproduced"
 litho_modules = ["ltee-fitness"]
-figures_reproduced = ["Fig 1 (fitness trajectories)", "Fig 2 (power-law vs hyperbolic vs log)"]
-tables_validated = ["Table S2 (power-law exponent b ≈ 0.66, equivalently Wiser parametrization β ≈ 0.056)"]
+figures_reproduced = ["Grand fitness trajectory with the hyperbolic and power-law fits (figures/m1_fitness_trajectory.svg)"]
+tables_validated = ["Fitted curves as printed: w = 1 + 0.7007 t/(t + 4431) and w = (0.00515 t + 1)^0.0950 (restated in Lenski et al. 2015, section 3a)"]
 public_data_url = "https://datadryad.org/stash/dataset/doi:10.5061/dryad.0hc2m"
 targets = ["T01", "T02"]
-summary = "Demonstrates LTEE fitness follows a power law w(t) ~ t^β rather than approaching an asymptote. Module 1 reproduces the model comparison (AIC/BIC) and fits the exponent from Dryad CSV data."
+summary = "Shows that LTEE fitness is better described by a power law, which has no upper bound, than by a hyperbolic curve, which has one. Module 1 repeats the comparison from the deposited Dryad file: colony counts to fitness, least-squares fits to the 441 population means, BIC, and the forecast test."
 
 [[paper]]
 id = "barrick2009"

@@ -1,91 +1,54 @@
 {
-  "experiment": "036_ltee_fitness_dynamics",
+  "experiment": "ltee_fitness_trajectories",
   "paper": "Wiser2013",
   "paper_id": "B2",
   "doi": "10.1126/science.1243357",
-  "source_figures": ["Fig. 1", "Table S2"],
+  "citation": "Wiser MJ, Ribeck N, Lenski RE (2013). Long-term dynamics of adaptation in asexual populations. Science 342:1364-1367.",
   "litho_module": 1,
-  "generations": [
-    0.0,
-    500.0,
-    1000.0,
-    1500.0,
-    2000.0,
-    5000.0,
-    10000.0,
-    15000.0,
-    20000.0,
-    30000.0,
-    40000.0,
-    50000.0
-  ],
-  "mean_fitness": [
-    1.0,
-    1.147000319056905,
-    1.273782854682488,
-    1.3923873476815414,
-    1.5015183000410757,
-    2.0422114553522963,
-    2.7205123514412617,
-    3.250579553290427,
-    3.718941360793196,
-    4.501409107711044,
-    5.161980396398159,
-    5.758761720500164
-  ],
-  "model_fits": {
-    "power_law": {
-      "model": "power_law",
-      "params": [
-        0.0038493938125144294,
-        0.6595377200429766
-      ],
-      "k": 2,
-      "rss": 0.05025399212477108,
-      "r_squared": 0.9981613475011065,
-      "aic": -55.2741661900064,
-      "bic": -54.47837564440965
-    },
-    "hyperbolic": {
-      "model": "hyperbolic",
-      "params": [
-        0.00020946302226961973,
-        2.4976480148041846e-05
-      ],
-      "k": 2,
-      "rss": 0.0658313738479402,
-      "r_squared": 0.9975914148326648,
-      "aic": -52.30409422974042,
-      "bic": -51.508303684143684
-    },
-    "logarithmic": {
-      "model": "logarithmic",
-      "params": [
-        0.9806810632169802,
-        -6.696862654903698
-      ],
-      "k": 2,
-      "rss": 2.687354031711478,
-      "r_squared": 0.9016772599169851,
-      "aic": -11.50272014061553,
-      "bic": -10.706929595018789
-    }
+  "module_name": "ltee-fitness",
+  "description": "Hyperbolic and power-law fits to the fitness record of the long-term evolution experiment, from the deposited colony counts",
+  "data": {
+    "file": "Concatenated.LTEE.data.all.csv",
+    "source": "Dryad, doi:10.5061/dryad.0hc2m",
+    "source_uri": "https://doi.org/10.5061/dryad.0hc2m",
+    "license": "CC0-1.0",
+    "bytes": 68275,
+    "md5": "295cae6114ea687b2b140935c71ccebc",
+    "md5_source": "as listed by Dryad for this file",
+    "note": "Kept byte for byte as deposited. Nothing in this module is generated from a model."
   },
-  "jackknife": {
-    "full_params": [
-      0.0038493938125144294,
-      0.6595377200429766
-    ],
-    "jackknife_se": [
-      0.00015802688473483742,
-      0.005203637778012723
-    ],
-    "jackknife_variance": [
-      2.4972496298997594e-08,
-      2.707784612476119e-05
-    ],
-    "n_jackknife": 12
+  "shape": {
+    "assays": 928,
+    "assays_with_result": 922,
+    "populations": 12,
+    "time_points": 41,
+    "last_generation": 50000,
+    "population_means": 441
   },
-  "checks_passed": 9,
-  "checks_total": 9
+  "method": "Replicate assays are averaged within each population at each time point; both curves are fitted by least squares to those 441 population means. Hyperbolic: w = 1 + a t / (t + b). Power law: w = (b t + 1)^a.",
+  "printed_curves": {
+    "source": "Lenski RE et al. (2015). Proc. R. Soc. B 282:20152292, section 3(a), restating the fits of Wiser et al. 2013. doi:10.1098/rspb.2015.2292 (open access)",
+    "hyperbolic": { "a": "0.7007", "b": "4431", "values": [1.6308, 1.6437, 1.6525] },
+    "power_law": { "a": "0.0950", "b": "0.00515", "values": [1.6597, 1.6951, 1.7246] },
+    "at_generations": [40000, 50000, 60000]
+  },
+  "reference_fits": {
+    "note": "This module's own result on the deposited file (reference run, x86-64). Compared to 1e-5 relative.",
+    "hyperbolic": { "a": 0.7007418487, "b": 4431.074121, "rss": 5.675214 },
+    "power_law": { "a": 0.09497023365, "b": 0.005148821349, "rss": 5.248462 },
+    "bic_gap": 34.470475,
+    "bic_gap_meaning": "BIC(hyperbolic) - BIC(power law); positive favours the power law"
+  },
+  "validation_checks": [
+    "data file is the deposited one (size and MD5 as listed by Dryad)",
+    "shape: 928 assays, 922 with a result, 12 populations, 41 time points to generation 50,000",
+    "every fitness value in the file follows from its own colony counts (< 1e-8)",
+    "both fits round to the printed curves",
+    "the values quoted for the printed curves at 40,000, 50,000 and 60,000 generations are matched (< 0.0005)",
+    "power law preferred: BIC gap > 10",
+    "fitted to the first 5,000, 10,000 and 20,000 generations only, the hyperbolic curve forecasts too little later fitness and the power law comes closer",
+    "fits match the reference run (1e-5 relative)"
+  ],
+  "checks_total": 8,
+  "history": "Until this change the module read a 12-point table generated in groundSpring from w = (1 + 6.25e-4 t)^0.505 with noise. That curve reaches 5.76 at generation 50,000; the measured mean is 1.69. The checks then compared the module with values generated the same way."
 }

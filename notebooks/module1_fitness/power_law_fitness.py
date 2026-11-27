@@ -1,301 +1,323 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-Module 1: Power-law fitness trajectories — Python Tier 1 baseline.
+Module 1: fitness trajectories of the long-term evolution experiment.
+Tier 1 baseline (Python, standard library only).
 
-Reproduces Wiser et al. 2013 (B2): fits power-law, hyperbolic, and
-logarithmic models to LTEE fitness data. Compares via AIC/BIC.
+Repeats the model comparison of Wiser, Ribeck & Lenski (2013), Science
+342:1364, on the data the authors deposited at Dryad (CC0,
+doi:10.5061/dryad.0hc2m): the colony counts of 928 competition assays for
+twelve populations over 50,000 generations.
 
-Data: artifact/data/wiser_2013/ (Dryad CC0)
-Upstream: groundSpring B2 (model selection), wetSpring B2 (Anderson-QS)
+Two curves are fitted by least squares to each population's mean fitness at
+each time point (441 points), as in the paper:
 
-Ported from groundSpring/control/ltee_fitness_dynamics/ltee_fitness_dynamics.py
-with lithoSpore-specific validation harness wrapping.
+    hyperbolic   w(t) = 1 + a t / (t + b)      levels off at 1 + a
+    power law    w(t) = (b t + 1)^a            never levels off
+
+Nothing here is generated from a model. If the deposited file is missing the
+script exits with code 2 (skip); it never falls back to stand-in data.
+
+Data:     artifact/data/wiser_2013/Concatenated.LTEE.data.all.csv
+Expected: validation/expected/module1_fitness.json
+Tier 2:   crates/ltee-fitness (the same steps in Rust)
 """
-from __future__ import annotations
 
 import csv
+import hashlib
+import io
 import json
+import math
 import sys
 import time
 from pathlib import Path
 
-import numpy as np
-from scipy.optimize import curve_fit
+ROOT = Path(__file__).resolve().parent.parent.parent
+DATA_FILE = ROOT / "artifact" / "data" / "wiser_2013" / "Concatenated.LTEE.data.all.csv"
+EXPECTED_PATH = ROOT / "validation" / "expected" / "module1_fitness.json"
+FIGURES_DIR = ROOT / "figures"
 
-ARTIFACT_ROOT = Path(__file__).resolve().parent.parent.parent / "artifact"
-DATA_DIR = ARTIFACT_ROOT / "data" / "wiser_2013"
-EXPECTED_PATH = Path(__file__).resolve().parent.parent.parent / "validation" / "expected" / "module1_fitness.json"
+
+# ── the two curves ───────────────────────────────────────────────────────
+
+def hyperbolic(t, a, b):
+    return 1.0 + a * t / (t + b)
 
 
 def power_law(t, a, b):
-    """w(t) = 1 + A·t^b for t > 0."""
-    return 1.0 + a * np.power(np.maximum(t, 1e-12), b)
-
-
-def hyperbolic(t, a, b):
-    """w(t) = 1 + a·t/(1 + b·t)."""
-    return 1.0 + a * t / (1.0 + b * t)
-
-
-def logarithmic(t, c, d):
-    """w(t) = 1 + c·ln(t) + d for t > 0."""
-    return 1.0 + c * np.log(np.maximum(t, 1e-12)) + d
+    return (b * t + 1.0) ** a
 
 
 MODELS = {
-    "power_law": (power_law, [0.01, 0.5], 2),
-    "hyperbolic": (hyperbolic, [1e-3, 1e-4], 2),
-    "logarithmic": (logarithmic, [0.1, 0.0], 2),
+    "hyperbolic": (hyperbolic, [(0.5, 2000.0), (1.0, 5000.0), (0.7, 500.0), (2.0, 50000.0), (0.3, 200.0)]),
+    "power_law": (power_law, [(0.1, 0.005), (0.2, 0.001), (0.05, 0.05), (0.5, 0.0001), (0.1, 0.0005)]),
 }
 
 
-def load_fitness_data(data_dir: Path):
-    """Load fitness time-series from CSV (generation, mean_fitness)."""
-    csv_path = data_dir / "fitness_data.csv"
-    if not csv_path.exists():
-        return None, None
+# ── the deposited file ───────────────────────────────────────────────────
 
-    gens = []
-    fitness = []
-    with open(csv_path) as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            gens.append(float(row["generation"]))
-            fitness.append(float(row["mean_fitness"]))
-
-    return np.array(gens), np.array(fitness)
-
-
-def fit_model(gens, fitness_mean, model_name):
-    """Fit a single model; return (params, rss, r_squared, aic, bic)."""
-    func, p0, k = MODELS[model_name]
-    mask = gens > 0
-    t = gens[mask]
-    y = fitness_mean[mask]
-    n = len(t)
-
+def num(s):
     try:
-        popt, _ = curve_fit(func, t, y, p0=p0, maxfev=10000)
-    except RuntimeError:
-        return None
-
-    predicted = func(t, *popt)
-    ss_res = float(np.sum((y - predicted) ** 2))
-    ss_tot = float(np.sum((y - np.mean(y)) ** 2))
-    r_squared = 1.0 - ss_res / ss_tot if ss_tot > 0 else 1.0
-
-    if ss_res <= 0:
-        ss_res = 1e-30
-
-    aic_val = n * np.log(ss_res / n) + 2 * k
-    bic_val = n * np.log(ss_res / n) + k * np.log(n)
-
-    return {
-        "model": model_name,
-        "params": [float(p) for p in popt],
-        "k": k,
-        "rss": float(ss_res),
-        "r_squared": r_squared,
-        "aic": float(aic_val),
-        "bic": float(bic_val),
-    }
+        return float(s)
+    except (TypeError, ValueError):
+        return float("nan")
 
 
-def load_expected():
-    """Load expected values from groundSpring B2 reproduction."""
-    if not EXPECTED_PATH.exists():
-        return None
-    with open(EXPECTED_PATH) as f:
-        return json.load(f)
+def parse(text):
+    rows = []
+    for r in csv.DictReader(io.StringIO(text)):
+        pop = r["Population"].strip()
+        rows.append({
+            "gen": int(float(r["Generation"])),
+            "pop": pop,
+            "evolved_is_red": r["Red.Pop"].strip() == pop,
+            "red0": num(r["Red.0"]), "white0": num(r["White.0"]), "d0": num(r["D.0"]),
+            "red1": num(r["Red.1"]), "white1": num(r["White.1"]), "d1": num(r["D.1"]),
+            "fitness": num(r["Fitness"]),
+        })
+    return rows
 
+
+def fitness_from_counts(r):
+    """Each competitor's realised growth rate is ln(final x dilution / initial x
+    dilution); fitness is the evolved population's rate over its ancestor's."""
+    try:
+        red = math.log((r["red1"] * r["d1"]) / (r["red0"] * r["d0"]))
+        white = math.log((r["white1"] * r["d1"]) / (r["white0"] * r["d0"]))
+    except (ValueError, ZeroDivisionError):
+        return float("nan")
+    return red / white if r["evolved_is_red"] else white / red
+
+
+def population_means(rows):
+    """Replicates averaged within each population at each time point."""
+    acc = {}
+    for r in rows:
+        if math.isfinite(r["fitness"]):
+            acc.setdefault((r["pop"], r["gen"]), []).append(r["fitness"])
+    return [(float(g), sum(v) / len(v)) for (_, g), v in sorted(acc.items())]
+
+
+def grand_means(points):
+    acc = {}
+    for t, w in points:
+        acc.setdefault(t, []).append(w)
+    return [(t, sum(v) / len(v)) for t, v in sorted(acc.items())]
+
+
+# ── least squares by Nelder-Mead on the logarithms of the parameters ─────
+
+def rss(f, pts, a, b):
+    return sum((w - f(t, a, b)) ** 2 for t, w in pts)
+
+
+def nelder_mead(fn, x0, iters=4000):
+    sim = [list(x0), [x0[0] + 0.4, x0[1]], [x0[0], x0[1] + 0.4]]
+    val = [fn(x) for x in sim]
+    for it in range(iters):
+        order = sorted(range(3), key=lambda k: val[k])
+        sim = [sim[k] for k in order]
+        val = [val[k] for k in order]
+        if it > 50 and abs(val[2] - val[0]) <= 1e-15 * (abs(val[0]) + 1e-300):
+            break
+        cen = [(sim[0][0] + sim[1][0]) / 2, (sim[0][1] + sim[1][1]) / 2]
+        worst = sim[2]
+        refl = [2 * cen[0] - worst[0], 2 * cen[1] - worst[1]]
+        fr = fn(refl)
+        if fr < val[0]:
+            exp = [3 * cen[0] - 2 * worst[0], 3 * cen[1] - 2 * worst[1]]
+            fe = fn(exp)
+            sim[2], val[2] = (exp, fe) if fe < fr else (refl, fr)
+        elif fr < val[1]:
+            sim[2], val[2] = refl, fr
+        else:
+            con = [(cen[0] + worst[0]) / 2, (cen[1] + worst[1]) / 2]
+            fc = fn(con)
+            if fc < val[2]:
+                sim[2], val[2] = con, fc
+            else:
+                for i in (1, 2):
+                    sim[i] = [(sim[0][0] + sim[i][0]) / 2, (sim[0][1] + sim[i][1]) / 2]
+                    val[i] = fn(sim[i])
+    k = min(range(3), key=lambda i: val[i])
+    return sim[k], val[k]
+
+
+def fit(model, pts):
+    f, starts = MODELS[model]
+
+    def fn(x):
+        try:
+            v = rss(f, pts, math.exp(x[0]), math.exp(x[1]))
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return 1e300
+        return v if math.isfinite(v) else 1e300
+
+    best = None
+    for a0, b0 in starts:
+        x, _ = nelder_mead(fn, [math.log(a0), math.log(b0)])
+        x, v = nelder_mead(fn, x)                     # restart from the answer to tighten it
+        if best is None or v < best[1]:
+            best = (x, v)
+    (la, lb), v = best
+    n = len(pts)
+    return {"a": math.exp(la), "b": math.exp(lb), "rss": v, "n": n,
+            "bic": n * math.log(v / n) + 2 * math.log(n)}
+
+
+def forecast_bias(model, pts, grand, up_to):
+    """Mean of (forecast - measured) over the averages after `up_to`, for a
+    curve fitted only to the points at or before `up_to`."""
+    f = MODELS[model][0]
+    r = fit(model, [p for p in pts if p[0] <= up_to])
+    late = [p for p in grand if p[0] > up_to]
+    return sum(f(t, r["a"], r["b"]) - w for t, w in late) / len(late)
+
+
+# ── the checks ───────────────────────────────────────────────────────────
 
 def main():
     t0 = time.monotonic()
     print("=" * 72)
-    print("  Module 1: Power-law Fitness — Python Tier 1 Baseline")
-    print("  Wiser et al. 2013 (B2) | groundSpring reproduction")
+    print("  lithoSpore Module 1: LTEE fitness trajectories")
+    print("  Wiser, Ribeck & Lenski 2013 | deposited data, doi:10.5061/dryad.0hc2m")
     print("=" * 72)
-    print(f"  Data dir: {DATA_DIR}")
-    print(f"  Expected: {EXPECTED_PATH}")
 
-    if not DATA_DIR.exists():
-        print("\n  SKIP: Data not yet fetched. Run: litho fetch --module fitness")
+    if not EXPECTED_PATH.exists():
+        print(f"\n  SKIP: expected values not found at {EXPECTED_PATH}")
         return 2
-
-    expected = load_expected()
-    if expected is None:
-        print("\n  SKIP: Expected values not found at validation/expected/module1_fitness.json")
+    if not DATA_FILE.exists():
+        print(f"\n  SKIP: deposited data file not present: {DATA_FILE.name}")
+        print("        no stand-in data is generated")
         return 2
+    expected = json.loads(EXPECTED_PATH.read_text(encoding="utf-8"))
 
-    gens, mean_fitness = load_fitness_data(DATA_DIR)
-    if gens is None:
-        print("\n  SKIP: No fitness_data.csv in data directory")
-        return 2
+    passed = total = 0
 
-    print(f"\n  Data points: {len(gens)}")
-    print(f"  Generation range: {gens[0]:.0f} — {gens[-1]:.0f}")
-    print(f"  Final mean fitness: {mean_fitness[-1]:.4f}")
+    def check(ok, what):
+        nonlocal passed, total
+        total += 1
+        passed += 1 if ok else 0
+        print(f"  [{'PASS' if ok else 'FAIL'}] {what}")
 
-    checks_passed = 0
-    checks_total = 0
+    raw = DATA_FILE.read_bytes()
+    md5 = hashlib.md5(raw).hexdigest()
+    d = expected["data"]
+    check(len(raw) == d["bytes"] and md5 == d["md5"],
+          f"Data file is the deposited one: {len(raw)} bytes, md5 {md5} (Dryad lists {d['md5']})")
 
-    # Check 1: fitness generally increasing
-    checks_total += 1
-    diffs = np.diff(mean_fitness)
-    increasing = np.sum(diffs >= 0) >= len(diffs) * 0.8
-    status = "PASS" if increasing else "FAIL"
-    print(f"\n  [{status}] Fitness trajectory is increasing")
-    if increasing:
-        checks_passed += 1
+    rows = parse(raw.decode("latin-1"))
+    measured = [r for r in rows if math.isfinite(r["fitness"])]
+    pts = population_means(rows)
+    grand = grand_means(pts)
+    pops = sorted({r["pop"] for r in rows})
+    s = expected["shape"]
+    check(len(rows) == s["assays"] and len(measured) == s["assays_with_result"] and len(pops) == s["populations"]
+          and len(grand) == s["time_points"] and len(pts) == s["population_means"] and grand[-1][0] == s["last_generation"],
+          f"Shape: {len(rows)} assays ({len(measured)} with a result), {len(pops)} populations, "
+          f"{len(grand)} time points to generation {grand[-1][0]:.0f}, {len(pts)} population means")
 
-    # Check 2-4: fit all three models and compare
-    print("\n  Model Comparison:")
-    print(f"  {'Model':<15} {'R²':>8} {'AIC':>10} {'BIC':>10}")
-    print(f"  {'-' * 50}")
+    worst = max(abs(fitness_from_counts(r) - r["fitness"]) for r in measured)
+    check(worst < 1e-8, f"Fitness recomputed from colony counts for {len(measured)} assays: largest difference {worst:.1e}")
 
-    results = {}
-    for name in ["power_law", "hyperbolic", "logarithmic"]:
-        result = fit_model(gens, mean_fitness, name)
-        if result is not None:
-            results[name] = result
-            print(
-                f"  {name:<15} {result['r_squared']:>8.5f} "
-                f"{result['aic']:>10.3f} {result['bic']:>10.3f}"
-            )
+    hyp, pow_ = fit("hyperbolic", pts), fit("power_law", pts)
+    print(f"  hyperbolic  w = 1 + {hyp['a']:.4f} t / (t + {hyp['b']:.0f})   rss {hyp['rss']:.4f}  BIC {hyp['bic']:.2f}")
+    print(f"  power law   w = ({pow_['b']:.5f} t + 1)^{pow_['a']:.4f}          rss {pow_['rss']:.4f}  BIC {pow_['bic']:.2f}")
 
-    # AIC selection: power_law should win
-    checks_total += 1
-    if results:
-        best_aic = min(results.values(), key=lambda r: r["aic"])
-        aic_pass = best_aic["model"] == "power_law"
-        status = "PASS" if aic_pass else "FAIL"
-        print(f"\n  [{status}] Best model by AIC: {best_aic['model']} (expected: power_law)")
-        if aic_pass:
-            checks_passed += 1
+    pc = expected["printed_curves"]
+    ok = (f"{hyp['a']:.4f}" == pc["hyperbolic"]["a"] and f"{hyp['b']:.0f}" == pc["hyperbolic"]["b"]
+          and f"{pow_['a']:.4f}" == pc["power_law"]["a"] and f"{pow_['b']:.5f}" == pc["power_law"]["b"])
+    check(ok, f"Fits round to the printed curves: hyperbolic a={hyp['a']:.4f} b={hyp['b']:.0f}, "
+              f"power law a={pow_['a']:.4f} b={pow_['b']:.5f}")
 
-    # BIC selection
-    checks_total += 1
-    if results:
-        best_bic = min(results.values(), key=lambda r: r["bic"])
-        bic_pass = best_bic["model"] == "power_law"
-        status = "PASS" if bic_pass else "FAIL"
-        print(f"  [{status}] Best model by BIC: {best_bic['model']} (expected: power_law)")
-        if bic_pass:
-            checks_passed += 1
+    off = 0.0
+    for g, hv, pv in zip(pc["at_generations"], pc["hyperbolic"]["values"], pc["power_law"]["values"]):
+        off = max(off, abs(hyperbolic(g, hyp["a"], hyp["b"]) - hv), abs(power_law(g, pow_["a"], pow_["b"]) - pv))
+    check(off < 5e-4, f"Quoted values at 40,000, 50,000 and 60,000 generations matched within {off:.4f}")
 
-    # Power-law R² >= 0.99
-    checks_total += 1
-    if "power_law" in results:
-        pl_r2 = results["power_law"]["r_squared"]
-        r2_pass = pl_r2 >= 0.99
-        status = "PASS" if r2_pass else "FAIL"
-        print(f"  [{status}] Power-law R² = {pl_r2:.5f} (min: 0.99)")
-        if r2_pass:
-            checks_passed += 1
+    gap = hyp["bic"] - pow_["bic"]
+    check(gap > 10.0, f"Power law preferred: BIC gap {gap:.2f} (hyperbolic minus power law; > 10 is decisive)")
 
-    # Power-law exponent in expected range [0.40, 0.70]
-    checks_total += 1
-    if "power_law" in results:
-        b_exp = results["power_law"]["params"][1]
-        in_range = 0.40 <= b_exp <= 0.70
-        status = "PASS" if in_range else "FAIL"
-        print(f"  [{status}] Power-law exponent b = {b_exp:.4f} (expected: [0.40, 0.70])")
-        if in_range:
-            checks_passed += 1
+    ok, detail = True, ""
+    for up_to in (5000.0, 10000.0, 20000.0):
+        h = forecast_bias("hyperbolic", pts, grand, up_to)
+        p = forecast_bias("power_law", pts, grand, up_to)
+        ok = ok and h < 0.0 and abs(p) < abs(h)
+        detail += f" to {up_to:.0f}: {h:+.3f} / {p:+.3f};"
+    check(ok, f"Forecast bias (hyperbolic / power law), fitted{detail} hyperbolic low, power law closer")
 
-    # AIC(power_law) < AIC(hyperbolic)
-    checks_total += 1
-    if "power_law" in results and "hyperbolic" in results:
-        aic_lt = results["power_law"]["aic"] < results["hyperbolic"]["aic"]
-        status = "PASS" if aic_lt else "FAIL"
-        print(f"  [{status}] AIC(power_law) < AIC(hyperbolic)")
-        if aic_lt:
-            checks_passed += 1
+    ref = expected["reference_fits"]
 
-    # Cross-validate against groundSpring expected values
-    checks_total += 1
-    exp_r2 = expected["model_fits"]["power_law"]["r_squared"]
-    if "power_law" in results:
-        r2_match = abs(results["power_law"]["r_squared"] - exp_r2) < 0.01
-        status = "PASS" if r2_match else "FAIL"
-        print(f"\n  [{status}] R² matches groundSpring expected: "
-              f"{results['power_law']['r_squared']:.5f} vs {exp_r2:.5f}")
-        if r2_match:
-            checks_passed += 1
+    def rel(x, y):
+        return abs((x - y) / y)
 
-    # Cross-validate exponent
-    checks_total += 1
-    exp_b = expected["model_fits"]["power_law"]["params"][1]
-    if "power_law" in results:
-        b_match = abs(results["power_law"]["params"][1] - exp_b) < 0.05
-        status = "PASS" if b_match else "FAIL"
-        print(f"  [{status}] Exponent matches groundSpring expected: "
-              f"{results['power_law']['params'][1]:.4f} vs {exp_b:.4f}")
-        if b_match:
-            checks_passed += 1
+    worst = max(rel(hyp["a"], ref["hyperbolic"]["a"]), rel(hyp["b"], ref["hyperbolic"]["b"]),
+                rel(pow_["a"], ref["power_law"]["a"]), rel(pow_["b"], ref["power_law"]["b"]))
+    check(worst < 1e-5 and abs(gap - ref["bic_gap"]) < 1e-3,
+          f"Matches the reference run: largest relative difference {worst:.1e}; BIC gap {gap:.4f} vs {ref['bic_gap']:.4f}")
 
     elapsed_ms = int((time.monotonic() - t0) * 1000)
-
+    overall = "PASS" if passed == total else "FAIL"
     print(f"\n{'=' * 72}")
-    overall = "PASS" if checks_passed == checks_total else "FAIL"
-    print(f"  RESULT: {overall} — {checks_passed}/{checks_total} checks ({elapsed_ms}ms)")
+    print(f"  RESULT: {overall} - {passed}/{total} checks ({elapsed_ms}ms)")
     print(f"{'=' * 72}")
+    print(json.dumps({"module": "power_law_fitness", "status": overall, "tier": 1, "checks": total,
+                      "checks_passed": passed, "runtime_ms": elapsed_ms,
+                      "model_fits": {"hyperbolic": hyp, "power_law": pow_}, "bic_gap": gap}, indent=2))
 
-    result_json = {
-        "module": "power_law_fitness",
-        "status": overall,
-        "tier": 1,
-        "checks": checks_total,
-        "checks_passed": checks_passed,
-        "runtime_ms": elapsed_ms,
-        "model_fits": results,
-    }
-    print(json.dumps(result_json, indent=2))
-
-    figures_dir = Path(__file__).resolve().parent.parent.parent / "figures"
-    generate_figures(gens, mean_fitness, results, figures_dir)
-
-    return 0 if checks_passed == checks_total else 1
+    write_figure(pts, grand, hyp, pow_, FIGURES_DIR / "m1_fitness_trajectory.svg")
+    return 0 if passed == total else 1
 
 
-def generate_figures(gens, mean_fitness, model_results, output_dir):
-    """Generate publication-quality fitness trajectory figure."""
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from litho_figures import can_generate, apply_style, save_figure, ensure_output_dir
+# ── the figure (plain SVG, no plotting library needed) ───────────────────
 
-    if not can_generate():
-        print("  (matplotlib not available — skipping figures)")
-        return
+def write_figure(pts, grand, hyp, pow_, path):
+    W, H, ml, mr, mt, mb = 900, 550, 70, 30, 50, 60
+    x1, ylo, yhi = 50000.0, 0.8, 2.2
 
-    import matplotlib.pyplot as plt
-    apply_style()
-    out = ensure_output_dir(output_dir)
+    def X(t):
+        return ml + t / x1 * (W - ml - mr)
 
-    fig, ax = plt.subplots(figsize=(9, 5.5))
-    ax.scatter(gens, mean_fitness, s=50, zorder=5, label="Observed (12-pop mean)")
+    def Y(w):
+        return mt + (yhi - w) / (yhi - ylo) * (H - mt - mb)
 
-    t_fine = np.linspace(1, max(gens), 500)
-    if "power_law" in model_results:
-        p = model_results["power_law"]["params"]
-        ax.plot(t_fine, power_law(t_fine, *p), "-",
-                label=f"Power-law (R²={model_results['power_law']['r_squared']:.4f})")
-    if "hyperbolic" in model_results:
-        p = model_results["hyperbolic"]["params"]
-        ax.plot(t_fine, hyperbolic(t_fine, *p), "--",
-                label=f"Hyperbolic (R²={model_results['hyperbolic']['r_squared']:.4f})")
-    if "logarithmic" in model_results:
-        p = model_results["logarithmic"]["params"]
-        ax.plot(t_fine, logarithmic(t_fine, *p), ":",
-                label=f"Logarithmic (R²={model_results['logarithmic']['r_squared']:.4f})")
+    def curve(f, r):
+        return " ".join(f"{X(t):.1f},{Y(f(t, r['a'], r['b'])):.1f}" for t in (x1 * i / 200 for i in range(201)))
 
-    ax.set_xlabel("Generation")
-    ax.set_ylabel("Mean Relative Fitness")
-    ax.set_title("Module 1: LTEE Fitness Dynamics — Wiser et al. 2013")
-    ax.legend(loc="upper left", framealpha=0.9)
-    ax.grid(True, alpha=0.3)
-    save_figure(fig, out, "m1_fitness_trajectory")
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="sans-serif" font-size="13">',
+         f'<rect width="{W}" height="{H}" fill="white"/>',
+         f'<text x="{W / 2}" y="26" text-anchor="middle" font-size="16">LTEE fitness, generations 0 to 50,000: deposited data of Wiser, Ribeck &amp; Lenski (2013)</text>']
+    for g in range(0, 50001, 10000):
+        o.append(f'<line x1="{X(g):.1f}" x2="{X(g):.1f}" y1="{mt}" y2="{H - mb}" stroke="#e3e3e3"/>')
+        o.append(f'<text x="{X(g):.1f}" y="{H - mb + 20}" text-anchor="middle">{g:,}</text>')
+    for k in range(8):
+        w = 0.8 + 0.2 * k
+        o.append(f'<line x1="{ml}" x2="{W - mr}" y1="{Y(w):.1f}" y2="{Y(w):.1f}" stroke="#e3e3e3"/>')
+        o.append(f'<text x="{ml - 8}" y="{Y(w) + 4:.1f}" text-anchor="end">{w:.1f}</text>')
+    o.append(f'<text x="{(ml + W - mr) / 2}" y="{H - 14}" text-anchor="middle">generation</text>')
+    o.append(f'<text x="20" y="{(mt + H - mb) / 2}" text-anchor="middle" transform="rotate(-90 20 {(mt + H - mb) / 2})">fitness relative to the ancestor</text>')
+    for t, w in pts:
+        if ylo <= w <= yhi:
+            o.append(f'<circle cx="{X(t):.1f}" cy="{Y(w):.1f}" r="2" fill="#9a9a9a" opacity="0.45"/>')
+    o.append(f'<polyline points="{curve(hyperbolic, hyp)}" fill="none" stroke="#c9792b" stroke-width="2.2" stroke-dasharray="7 5"/>')
+    o.append(f'<polyline points="{curve(power_law, pow_)}" fill="none" stroke="#2f8f4e" stroke-width="2.2"/>')
+    for t, w in grand:
+        o.append(f'<circle cx="{X(t):.1f}" cy="{Y(w):.1f}" r="4" fill="#1b1b1b"/>')
+    lx, ly = ml + 330, H - mb - 92
+    o.append(f'<rect x="{lx - 12}" y="{ly - 20}" width="480" height="92" fill="white" stroke="#cccccc"/>')
+    o.append(f'<circle cx="{lx + 6}" cy="{ly - 4}" r="4" fill="#1b1b1b"/><text x="{lx + 22}" y="{ly}">mean over populations (grey: each population)</text>')
+    o.append(f'<line x1="{lx - 4}" x2="{lx + 16}" y1="{ly + 18}" y2="{ly + 18}" stroke="#2f8f4e" stroke-width="2.2"/>'
+             f'<text x="{lx + 22}" y="{ly + 22}">power law  w = ({pow_["b"]:.5f} t + 1)^{pow_["a"]:.4f}</text>')
+    o.append(f'<line x1="{lx - 4}" x2="{lx + 16}" y1="{ly + 40}" y2="{ly + 40}" stroke="#c9792b" stroke-width="2.2" stroke-dasharray="7 5"/>'
+             f'<text x="{lx + 22}" y="{ly + 44}">hyperbolic  w = 1 + {hyp["a"]:.4f} t / (t + {hyp["b"]:.0f})</text>')
+    o.append(f'<text x="{lx + 22}" y="{ly + 64}" fill="#555555">BIC gap {hyp["bic"] - pow_["bic"]:.1f} in favour of the power law; 441 points</text>')
+    o.append("</svg>")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(o) + "\n", encoding="utf-8", newline="\n")
+        print(f"  figure written: {path.name}")
+    except OSError as e:
+        print(f"  (figure not written: {e})")
 
 
 if __name__ == "__main__":

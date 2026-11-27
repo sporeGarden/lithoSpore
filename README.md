@@ -191,7 +191,7 @@ the root file templates.
 
 | Module | Status | Checks | Source |
 |--------|--------|--------|--------|
-| 1. ltee-fitness | **PASS** Tier 2 | 8/8 | groundSpring B2 Wiser 2013 |
+| 1. ltee-fitness | **PASS** Tier 2 | 8/8 | Wiser 2013, deposited Dryad file (real data) |
 | 2. ltee-mutations | **PASS** Tier 2 | 7/7 | groundSpring B1 Barrick 2009 |
 | 3. ltee-alleles | **PASS** Tier 2 | 20/20 | groundSpring B3 Good 2017 |
 | 4. ltee-citrate | **PASS** Tier 2 | 11/11 | groundSpring B4 Blount 2008/2012 |
@@ -200,7 +200,7 @@ the root file templates.
 | 7. ltee-anderson | **PASS** Tier 2 | 7/7 | hotSpring B2 Anderson disorder |
 
 **Tier 2 Rust implementations**:
-- **Module 1**: Nelder-Mead curve fitting (power-law/hyperbolic/logarithmic) + AIC/BIC model selection
+- **Module 1**: reads the deposited Dryad file (checksum verified), recomputes fitness from colony counts, Nelder-Mead fits of the hyperbolic and power-law curves to the 441 population means, BIC comparison, forecast test. Lands on the printed curves of the paper.
 - **Module 2**: Kimura fixation probability, Poisson neutral accumulation, Pearson molecular clock
 - **Module 3**: Clonal interference dynamics — fixation probability, interference ratio, adaptation rate validation
 - **Module 4**: Citrate innovation cascade — Cit+ fraction, potentiation, replay probabilities, two-hit model

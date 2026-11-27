@@ -8,7 +8,7 @@
     "alpha": 6.2e-4,
     "beta": 0.056,
     "source": "Wiser et al. 2013 Table S2",
-    "note": "This is Wiser's original parametrization. Module 1 (ltee-fitness) uses the equivalent form w(t) = 1 + a*t^b with a=0.00385, b=0.66. Both fit the same data; the exponents differ because the functional forms differ."
+    "note": "These parameters are not a fit to the deposited data: this curve gives 1.118 at generation 50,000, where the measured mean is 1.687. Module 1 (ltee-fitness) fits the deposited Dryad file and obtains w(t) = (0.00515 t + 1)^0.0950. This module has not yet been moved onto those values."
   },
   "fitness_values": {
     "gen_500": 1.0341,

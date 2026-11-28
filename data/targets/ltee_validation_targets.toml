@@ -14,16 +14,16 @@ total_targets = 14
 [[targets]]
 id = "T01"
 module = "ltee-fitness"
-claim = "LTEE fitness follows power law w(t) = 1 + a*t^b with b ≈ 0.66 (equivalently, Wiser Table S2 parametrization β ≈ 0.056)"
-source = "Wiser 2013 Table 1 / Table S2"
+claim = "Fitted to the deposited fitness record, the power law w(t) = (b t + 1)^a gives a = 0.0950, b = 0.00515 and the hyperbolic curve w(t) = 1 + a t/(t + b) gives a = 0.7007, b = 4431: the curves as printed"
+source = "Wiser 2013; curves as restated in Lenski et al. 2015 (Proc. R. Soc. B 282:20152292), section 3(a)"
 tolerance = "power_law_exponent"
 status = "active"
 
 [[targets]]
 id = "T02"
 module = "ltee-fitness"
-claim = "Power law provides better AIC/BIC fit than hyperbolic or logarithmic"
-source = "Wiser 2013 Fig 2"
+claim = "The power law fits the 50,000-generation record better than the hyperbolic curve (BIC), and forecasts the later generations better when fitted to the early ones"
+source = "Wiser 2013 (abstract and main result)"
 tolerance = "fitness_relative_error"
 status = "active"
 

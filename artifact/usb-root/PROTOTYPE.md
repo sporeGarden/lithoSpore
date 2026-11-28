@@ -116,7 +116,7 @@ data requires SRA pulls ranging from 5 MB to 200 GB:
 | Dataset | Shipped | Full Upstream | Status |
 |---------|---------|---------------|--------|
 | BioBricks 2024 | **Complete** (3.3 MB) | Same | All checks run on shipped data |
-| Wiser 2013 | 12-row summary | ~5 MB Dryad | `litho fetch` ready |
+| Wiser 2013 | Deposited fitness file (68 kB, complete) | nothing further | shipped |
 | Barrick 2009 | Published params | ~15 GB SRA | Pipeline exists |
 | Good 2017 | Simulation tallies | ~50 GB SRA | Pipeline designed |
 | Blount 2012 | Replay summary | ~30 GB SRA | Pipeline designed |

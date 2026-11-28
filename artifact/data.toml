@@ -35,20 +35,21 @@ datasets_with_data = 7
 
 [[dataset]]
 id = "wiser_2013_fitness"
-status = "derived"
-data_tier = "summary"
+status = "fetched"
+data_tier = "complete"
 source_uri = "https://datadryad.org/stash/dataset/doi:10.5061/dryad.0hc2m"
 license = "CC0"
 local_path = "artifact/data/wiser_2013/"
-blake3 = "16ea05954e01e7528228c7e0bc31d53bfeba5c1795ffc6c4dade725ad026d626"
-retrieved = "2026-05-12T22:48:19Z"
+blake3 = "436c0913f9de73616f6725b9fb611c2c90f7243743a1a71600005e2b3271d47e"
+md5 = "295cae6114ea687b2b140935c71ccebc"
+retrieved = "2026-11-27T22:00:00Z"
 refresh_command = "litho fetch --dataset wiser_2013_fitness"
 paper = "Wiser et al. 2013, Science"
 module = "ltee-fitness"
-data_contents = "fitness_data.csv: 12-row summary (generation, mean_fitness) from Dryad archive"
-full_data_size = "~5 MB (Dryad CSV archive with all replicates)"
-full_data_tool = "wget"
-full_data_checks = "per-replicate curve fits, confidence intervals on exponent, jackknife resampling"
+data_contents = "Concatenated.LTEE.data.all.csv: the deposited file, byte for byte (68,275 bytes): colony counts and fitness for 928 competition assays, 12 populations, generations 0 to 50,000. The md5 is the one Dryad lists for the file."
+full_data_size = "68 kB (complete - the deposited fitness file is shipped)"
+full_data_tool = "none"
+full_data_checks = "all checks run on the shipped file"
 
 # --- Module 2: Mutation accumulation (Barrick 2009) ---
 

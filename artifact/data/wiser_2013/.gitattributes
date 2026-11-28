@@ -1,0 +1,2 @@
+# Checked against the checksum the archive lists: git must never alter this file's bytes on any OS
+*.csv -text

@@ -25,14 +25,17 @@ is implementation-independent.
 
 **Wiser, Ribeck & Lenski 2013** (Science 342:1364–1367)
 
-Does fitness plateau after tens of thousands of generations? No.
-The LTEE shows fitness follows a power law w(t) ~ t^b, not an
-asymptote. lithoSpore fits power-law, hyperbolic, and logarithmic
-models to Dryad competition assay data and verifies the power law
-wins by AIC/BIC.
+Does fitness plateau after tens of thousands of generations? The record
+to generation 50,000 says no. lithoSpore reads the file the authors
+deposited at Dryad (928 competition assays, checksum verified), recomputes
+every fitness value from its colony counts, and fits two curves to the 441
+population means: a hyperbolic curve, which levels off, and a power law,
+which does not. The power law fits better (BIC gap 34.5).
 
-Key result: power-law exponent b ≈ 0.66 (equivalently, Wiser's
-daily-rate parametrization β ≈ 0.056), with no sign of leveling off.
+Key result: the fits land on the curves as printed, w = 1 + 0.7007 t/(t + 4431)
+and w = (0.00515 t + 1)^0.0950. Fitted to the first 5,000 generations only,
+the hyperbolic curve forecasts 1.47 at generation 50,000 and the power law
+1.74; the measured mean is 1.69.
 
 ## Module 2: Mutations Accumulate Like Clockwork
 

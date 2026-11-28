@@ -588,7 +588,9 @@ fn run_tier2_rust(data_dir: &str, expected_path: &str, start: Instant) -> Module
     let gap = hyp.bic - pow.bic;
     t.check(
         gap > 10.0,
-        &format!("Power law preferred: BIC gap {gap:.2} (hyperbolic minus power law; > 10 is decisive)"),
+        &format!(
+            "Power law preferred: BIC gap {gap:.2} (hyperbolic minus power law; > 10 is decisive)"
+        ),
     );
 
     // 7. Fitted to the early record only, the hyperbolic curve forecasts too
@@ -673,7 +675,9 @@ mod tests {
     use super::*;
 
     fn repo_file(rel: &str) -> std::path::PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(rel)
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(rel)
     }
 
     fn deposited() -> Vec<Assay> {
@@ -771,7 +775,11 @@ mod tests {
         let dir = std::env::temp_dir().join("litho_fitness_no_data");
         std::fs::create_dir_all(&dir).unwrap();
         // an old-style stand-in table must not be accepted
-        std::fs::write(dir.join("fitness_data.csv"), "generation,mean_fitness\n0,1.0\n").unwrap();
+        std::fs::write(
+            dir.join("fitness_data.csv"),
+            "generation,mean_fitness\n0,1.0\n",
+        )
+        .unwrap();
         let expected = repo_file("validation/expected/module1_fitness.json");
         let r = run_validation(dir.to_str().unwrap(), expected.to_str().unwrap(), 2);
         assert_eq!(r.status, ValidationStatus::Skip);

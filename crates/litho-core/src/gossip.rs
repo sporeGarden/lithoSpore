@@ -33,10 +33,7 @@ pub enum GossipEvent {
 
     /// A new pseudoSpore was emitted via `litho emit-pseudospore`.
     #[serde(rename = "pseudospore.emitted")]
-    PseudosporeEmitted {
-        spore_name: String,
-        modules: usize,
-    },
+    PseudosporeEmitted { spore_name: String, modules: usize },
 
     /// A pseudoSpore was promoted from PENDING to COMPLETE.
     #[serde(rename = "pseudospore.promoted")]

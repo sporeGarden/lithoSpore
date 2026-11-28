@@ -24,6 +24,7 @@
 use litho_core::harness;
 use litho_core::{ModuleResult, ValidationStatus};
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Instant;
 
@@ -149,6 +150,8 @@ pub fn parse(text: &str) -> Vec<Assay> {
         }
         let population = c[i_pop].trim().to_string();
         out.push(Assay {
+            // checked just above: finite and not negative
+            #[allow(clippy::cast_sign_loss)]
             generation: generation as u32,
             evolved_is_red: c[i_red].trim() == population,
             population,
@@ -164,9 +167,11 @@ pub fn parse(text: &str) -> Vec<Assay> {
     out
 }
 
-/// Relative fitness from the colony counts of one assay: each competitor's
-/// realised growth rate is ln(final count × dilution / initial count ×
-/// dilution); fitness is the evolved population's rate over its ancestor's.
+/// Relative fitness from the colony counts of one assay.
+///
+/// Each competitor's realised growth rate is ln(final count × dilution /
+/// initial count × dilution); fitness is the evolved population's rate over
+/// its ancestor's.
 #[must_use]
 pub fn fitness_from_counts(a: &Assay) -> f64 {
     let red = ((a.red1 * a.d1) / (a.red0 * a.d0)).ln();
@@ -203,6 +208,7 @@ pub fn population_means(assays: &[Assay]) -> Vec<Point> {
 
 /// The mean over populations at each time point (of the population means).
 #[must_use]
+#[allow(clippy::cast_sign_loss)] // generations are whole and not negative
 pub fn grand_means(points: &[Point]) -> Vec<Point> {
     let mut acc: BTreeMap<u32, (f64, u32)> = BTreeMap::new();
     for p in points {
@@ -223,6 +229,12 @@ pub fn grand_means(points: &[Point]) -> Vec<Point> {
 /// MD5 of `bytes` as lowercase hex. Used only to compare the data file with
 /// the checksum its archive lists; not used for security.
 #[must_use]
+// written as the standard states it: its letters, its 64-byte blocks, its table of floor(|sin(i+1)| * 2^32)
+#[allow(
+    clippy::many_single_char_names,
+    clippy::cast_sign_loss,
+    clippy::chunks_exact_to_as_chunks
+)]
 pub fn md5_hex(bytes: &[u8]) -> String {
     const S: [u32; 64] = [
         7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5,
@@ -274,7 +286,7 @@ pub fn md5_hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(32);
     for v in [a0, b0, c0, d0] {
         for byte in v.to_le_bytes() {
-            out.push_str(&format!("{byte:02x}"));
+            let _ = write!(out, "{byte:02x}");
         }
     }
     out
@@ -339,6 +351,8 @@ fn rss(model: Model, pts: &[Point], a: f64, b: f64) -> f64 {
 }
 
 /// Nelder-Mead in two dimensions; `f` is minimised from `x0`.
+// plain arithmetic on purpose: the same steps, in the same order, as the browser and Python versions
+#[allow(clippy::suboptimal_flops)]
 fn nelder_mead(f: &dyn Fn([f64; 2]) -> f64, x0: [f64; 2]) -> ([f64; 2], f64) {
     let mut s = [
         (x0, f(x0)),
@@ -604,7 +618,7 @@ fn run_tier2_rust(data_dir: &str, expected_path: &str, start: Instant) -> Module
         ) {
             (Some(h), Some(p)) => {
                 ok &= h < 0.0 && p.abs() < h.abs();
-                detail.push_str(&format!(" to {up_to:.0}: {h:+.3} / {p:+.3};"));
+                let _ = write!(detail, " to {up_to:.0}: {h:+.3} / {p:+.3};");
             }
             _ => ok = false,
         }
